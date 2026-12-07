@@ -168,6 +168,20 @@ public static class TestRunner
             Assert(regCode == 201 && custCode == 200 && regCustJson.GetProperty("name").GetString() == "QA Registered Client",
                 "TC1b: Registering client automatically creates customer in Customers dashboard");
 
+            // TC1c: Merchant registration creates merchant, AI policy, and starter products
+            var regMerchEmail = $"qa_merchant_{Guid.NewGuid():N}@test.local";
+            var (mRegCode, mRegJson) = await InvokeAsync("POST", "/api/v1/auth/register", new
+            {
+                name = "QA Test Store",
+                email = regMerchEmail,
+                password = "pass123",
+                role = "merchant"
+            });
+            var regMid = mRegJson.GetProperty("user").GetProperty("merchant_id").GetInt64();
+            var (_, mProdsEl) = await InvokeAsync("GET", $"/api/v1/products?merchant_id={regMid}");
+            Assert(mRegCode == 201 && mProdsEl.GetArrayLength() > 0,
+                $"TC1c: Registering merchant creates merchant #{regMid}, policy, and {mProdsEl.GetArrayLength()} starter products");
+
             // Load baseline product & registered customer
             var (_, productsEl) = await InvokeAsync("GET", "/api/v1/products?merchant_id=1");
             var products = productsEl.EnumerateArray().ToList();

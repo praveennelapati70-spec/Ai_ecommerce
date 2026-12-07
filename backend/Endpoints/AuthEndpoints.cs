@@ -163,15 +163,33 @@ public static class AuthEndpoints
                 merchantId = Convert.ToInt64(merchCmd.ExecuteScalar());
 
                 // Seed default AI policy & starter products for newly registered merchants
-                using var polCmd = conn.CreateCommand();
-                polCmd.Transaction = tx;
-                polCmd.CommandText = """
-                    INSERT INTO merchant_ai_policies (merchant_id, max_discount_percentage, max_ai_transaction_amount, daily_ai_transaction_limit, allow_ai_bundles, auto_approve_low_risk, created_at, updated_at)
-                    VALUES (@mid, 20, 5000, 25000, 1, 0, @now, @now);
-                    """;
-                polCmd.Parameters.AddWithValue("@mid", merchantId.Value);
-                polCmd.Parameters.AddWithValue("@now", now);
-                polCmd.ExecuteNonQuery();
+                using var pragmaCmd = conn.CreateCommand();
+                pragmaCmd.Transaction = tx;
+                pragmaCmd.CommandText = "PRAGMA table_info(merchant_ai_policies);";
+                var cols = DbHelpers.ReadAll(pragmaCmd)
+                    .Select(r => Convert.ToString(r["name"]) ?? "")
+                    .Where(c => !string.IsNullOrWhiteSpace(c) && !string.Equals(c, "id", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                if (cols.Count > 0)
+                {
+                    var insertCols = string.Join(", ", cols);
+                    var selectCols = string.Join(", ", cols.Select(c =>
+                        c == "merchant_id" ? "@mid" :
+                        (c == "created_at" || c == "updated_at") ? "@now" : c));
+                    using var polCmd = conn.CreateCommand();
+                    polCmd.Transaction = tx;
+                    polCmd.CommandText = $"""
+                        INSERT INTO merchant_ai_policies ({insertCols})
+                        SELECT {selectCols}
+                        FROM merchant_ai_policies
+                        WHERE merchant_id = 1
+                        LIMIT 1;
+                        """;
+                    polCmd.Parameters.AddWithValue("@mid", merchantId.Value);
+                    polCmd.Parameters.AddWithValue("@now", now);
+                    polCmd.ExecuteNonQuery();
+                }
 
                 using var cloneCmd = conn.CreateCommand();
                 cloneCmd.Transaction = tx;
