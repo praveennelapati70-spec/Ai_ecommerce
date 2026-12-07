@@ -2,7 +2,13 @@
  * Base API client with configured URL and standardized fetch request handler.
  */
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (isLocalhost ? 'http://localhost:8000/api/v1' : 'https://vendex-ai-backend.onrender.com/api/v1');
 
 export class ApiError extends Error {
   status: number;
