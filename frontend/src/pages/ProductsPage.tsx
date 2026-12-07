@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Search, Edit2, Trash2, Tag, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, Search, Edit2, Trash2, Tag, RefreshCw, Globe, Sparkles, ArrowRight } from 'lucide-react';
 import { Merchant, Product, ProductCreateInput, ProductUpdateInput } from '../types';
 import { productService } from '../services/productService';
+import { agentService } from '../services/agentService';
 import { ProductModal } from '../components/ProductModal';
 import { StockBadge } from '../components/Badge';
 
@@ -19,6 +21,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ currentMerchant }) =
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  // Website URL Importer state
+  const [importUrl, setImportUrl] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    aiOpportunities?: number;
+  } | null>(null);
 
   const fetchProducts = async () => {
     if (!currentMerchant) return;
@@ -75,10 +86,88 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ currentMerchant }) =
     setIsModalOpen(true);
   };
 
+  const handleImportFromUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentMerchant || !importUrl.trim()) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const res = await productService.importFromUrl(currentMerchant.id, importUrl.trim());
+      await fetchProducts();
+      let aiOpps = 0;
+      try {
+        const aiRes = await agentService.analyzeStore(currentMerchant.id);
+        aiOpps = aiRes.opportunities?.length || 0;
+      } catch {
+        // Non-blocking if AI analysis fails
+      }
+      setImportResult({
+        type: 'success',
+        message: `Imported ${res.imported_count} new & updated ${res.updated_count} product(s) via ${res.strategy_used}.`,
+        aiOpportunities: aiOpps,
+      });
+      setImportUrl('');
+    } catch (err: any) {
+      setImportResult({
+        type: 'error',
+        message: err?.message || 'Could not import products from that website URL.',
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const categories = Array.from(new Set(products.map((p) => p.category))).filter(Boolean);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Website URL Product Importer */}
+      <div className="glass-card" style={{ padding: '16px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <Globe size={18} color="#38bdf8" />
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            Import Products from Store Website URL
+          </h3>
+        </div>
+        <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', marginBottom: '12px' }}>
+          Paste any storefront or product page URL (Shopify, WooCommerce, JSON-LD, or OpenGraph) to auto-import products and run AI Growth predictions.
+        </p>
+        <form onSubmit={handleImportFromUrl} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input
+            type="url"
+            className="form-input"
+            style={{ flex: 1, minWidth: '260px' }}
+            placeholder="https://example-store.com or https://store.com/products.json"
+            value={importUrl}
+            onChange={(e) => setImportUrl(e.target.value)}
+            disabled={importing || !currentMerchant}
+            required
+          />
+          <button type="submit" className="btn btn-primary" disabled={importing || !currentMerchant || !importUrl.trim()} style={{ gap: '6px' }}>
+            <Sparkles size={16} />
+            {importing ? 'Importing & Analyzing...' : 'Import & Analyze with AI'}
+          </button>
+        </form>
+        {importResult && (
+          <div
+            className={`alert-box ${importResult.type === 'success' ? 'alert-success' : 'alert-error'}`}
+            style={{ marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}
+          >
+            <span>
+              {importResult.message}
+              {importResult.aiOpportunities !== undefined && importResult.aiOpportunities > 0
+                ? ` AI Growth Agent generated ${importResult.aiOpportunities} prediction(s).`
+                : ''}
+            </span>
+            {importResult.type === 'success' && (
+              <Link to="/ai-assistant" className="btn btn-secondary btn-sm" style={{ gap: '4px', textDecoration: 'none' }}>
+                View AI Predictions <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Header & Quick Action Bar */}
       <div className="filter-bar">
         <div className="search-box">

@@ -116,7 +116,7 @@ export const ProtocolInspectorPage: React.FC = () => {
         className="glass-card"
         style={{
           padding: '20px 24px',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          background: '#FFFFFF',
           border: '1px solid rgba(56, 189, 248, 0.3)',
         }}
       >
@@ -216,7 +216,7 @@ export const ProtocolInspectorPage: React.FC = () => {
               style={{
                 fontSize: '0.775rem',
                 fontFamily: 'monospace',
-                background: 'rgba(15, 23, 42, 0.9)',
+                background: '#FFFFFF',
                 color: '#38bdf8',
                 resize: 'vertical',
               }}
@@ -281,7 +281,7 @@ export const ProtocolInspectorPage: React.FC = () => {
               minHeight: '260px',
               padding: '12px',
               borderRadius: '8px',
-              background: 'rgba(10, 15, 28, 0.95)',
+              background: '#F3F3F4',
               border: '1px solid var(--border-subtle)',
               overflow: 'auto',
             }}
@@ -291,7 +291,7 @@ export const ProtocolInspectorPage: React.FC = () => {
                 className="mono"
                 style={{
                   fontSize: '0.775rem',
-                  color: response.success ? '#6ee7b7' : '#fca5a5',
+                  color: response.success ? '#15803D' : '#B91C1C',
                   margin: 0,
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',

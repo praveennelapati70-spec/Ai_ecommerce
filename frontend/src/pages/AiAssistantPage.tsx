@@ -56,7 +56,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
       setMessages((prev) => [
         ...prev,
         {
-          id: `init-${Date.now()}`,
+          id: `init-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           sender: 'assistant',
           text: analysis.summary,
           opportunities: analysis.opportunities,
@@ -201,7 +201,17 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: 'calc(100vh - 140px)' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '20px',
+        height: 'calc(100vh - 140px)',
+        minHeight: 0,
+        minWidth: 0,
+        width: '100%',
+      }}
+    >
       {/* Header Info & Provider Status */}
       <div
         style={{
@@ -277,11 +287,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
                 borderRadius: '16px',
                 background:
                   msg.sender === 'user'
-                    ? 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)'
-                    : 'rgba(15, 23, 42, 0.85)',
-                border: msg.sender === 'user' ? 'none' : '1px solid var(--border-subtle)',
-                boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
-                color: 'var(--text-main)',
+                    ? '#F34A10'
+                    : '#FFFFFF',
+                border: msg.sender === 'user' ? 'none' : '1px solid #E5E7EB',
+                boxShadow: 'var(--shadow-card)',
+                color: msg.sender === 'user' ? '#FFFFFF' : '#1A1A1B',
                 fontSize: '0.925rem',
                 lineHeight: '1.6',
                 whiteSpace: 'pre-wrap',
@@ -372,7 +382,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
         style={{
           display: 'flex',
           gap: '12px',
-          background: 'rgba(13, 19, 33, 0.9)',
+          background: '#FFFFFF',
           padding: '8px 12px',
           borderRadius: '12px',
           border: '1px solid var(--border-subtle)',

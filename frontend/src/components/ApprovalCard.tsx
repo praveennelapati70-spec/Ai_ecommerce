@@ -70,7 +70,7 @@ export const ApprovalCard: React.FC<ApprovalCardProps> = ({
         gap: '16px',
         padding: '22px',
         background: isPending
-          ? 'rgba(15, 23, 42, 0.85)'
+          ? '#FFFFFF'
           : isApproved
           ? 'rgba(16, 185, 129, 0.04)'
           : 'rgba(239, 68, 68, 0.04)',

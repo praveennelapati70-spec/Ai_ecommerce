@@ -139,9 +139,7 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({ currentMerchant })
               <tr>
                 <th>Campaign</th>
                 <th>Type</th>
-                <th>Target Products</th>
                 <th>Status</th>
-                <th>Created By</th>
                 <th>Dates</th>
                 <th>Actions</th>
               </tr>
@@ -149,14 +147,14 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({ currentMerchant })
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '32px' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '32px' }}>
                     <RefreshCw size={20} className="spinning" style={{ margin: '0 auto 8px' }} />
                     Loading campaigns...
                   </td>
                 </tr>
               ) : campaigns.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-dim)' }}>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: 'var(--text-dim)' }}>
                     No campaigns found in this view.
                   </td>
                 </tr>
@@ -191,25 +189,6 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({ currentMerchant })
                       </td>
 
                       <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                          {camp.products.map((cp) => (
-                            <span
-                              key={cp.id}
-                              style={{
-                                fontSize: '0.725rem',
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                background: 'rgba(255, 255, 255, 0.05)',
-                                color: 'var(--text-main)',
-                              }}
-                            >
-                              {cp.product_name || `Product #${cp.product_id}`}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-
-                      <td>
                         <span
                           style={{
                             fontSize: '0.75rem',
@@ -223,10 +202,6 @@ export const CampaignsPage: React.FC<CampaignsPageProps> = ({ currentMerchant })
                         >
                           {badge.label}
                         </span>
-                      </td>
-
-                      <td style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-                        {camp.created_by}
                       </td>
 
                       <td style={{ fontSize: '0.775rem', color: 'var(--text-dim)' }}>

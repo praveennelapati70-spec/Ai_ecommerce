@@ -1,1 +1,0 @@
-"""Protocol Adapters package."""

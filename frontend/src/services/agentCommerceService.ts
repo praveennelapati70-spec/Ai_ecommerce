@@ -4,6 +4,7 @@ import type {
   AgentCommerceStats,
   AgentMessage,
   AgentResponse,
+  AiBuyerRecord,
   CommerceReadinessResponse,
   SessionResponse,
   SessionTimelineResponse,
@@ -64,5 +65,13 @@ export const agentCommerceService = {
   async getStats(merchantId?: number): Promise<AgentCommerceStats> {
     const query = merchantId ? `?merchant_id=${merchantId}` : '';
     return request<AgentCommerceStats>(`/agent-commerce/stats${query}`);
+  },
+
+  /**
+   * List active AI buyers, customer names, agent types, and activity.
+   */
+  async getBuyers(merchantId?: number): Promise<AiBuyerRecord[]> {
+    const query = merchantId ? `?merchant_id=${merchantId}` : '';
+    return request<AiBuyerRecord[]>(`/agent-commerce/buyers${query}`);
   },
 };

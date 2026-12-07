@@ -6,8 +6,6 @@ import {
   ShoppingBag,
   Users,
   Store,
-  CheckCircle2,
-  AlertCircle,
   Bot,
   ShieldCheck,
   Megaphone,
@@ -15,57 +13,66 @@ import {
   Globe,
   ShoppingCart,
   CreditCard,
-  Play,
   Sliders,
   Cpu,
   Sparkles,
+  LogOut,
+  UserCheck,
 } from 'lucide-react';
-import { Merchant } from '../types';
+import { AuthUser, Merchant } from '../types';
 import { merchantService } from '../services/merchantService';
 import { approvalService } from '../services/approvalService';
-import { request } from '../services/api';
 
 interface LayoutProps {
+  authUser: AuthUser;
+  onLogout: () => void;
   currentMerchant: Merchant | null;
   onSelectMerchant: (merchant: Merchant) => void;
 }
 
-export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchant }) => {
+export const Layout: React.FC<LayoutProps> = ({
+  authUser,
+  onLogout,
+  currentMerchant,
+  onSelectMerchant,
+}) => {
   const location = useLocation();
-  const [apiHealthy, setApiHealthy] = useState<boolean | null>(null);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
 
   useEffect(() => {
-    // Check health endpoint
-    request<{ status: string }>('/health')
-      .then((res) => setApiHealthy(res.status === 'ok'))
-      .catch(() => setApiHealthy(false));
-
-    // If no merchant selected, load first available merchant
+    // If no merchant selected, load merchants and pick user's merchant or first active merchant
     if (!currentMerchant) {
       merchantService
         .getMerchants()
         .then((merchants) => {
           if (merchants.length > 0) {
-            onSelectMerchant(merchants[0]);
+            const savedId = Number(localStorage.getItem('vendex_selected_merchant_id') || 0);
+            const matched = authUser.merchant_id
+              ? merchants.find((m) => m.id === authUser.merchant_id)
+              : savedId
+              ? merchants.find((m) => m.id === savedId)
+              : undefined;
+            const chosen = matched || merchants[0];
+            if (authUser.merchant_id) {
+              localStorage.setItem('vendex_selected_merchant_id', String(chosen.id));
+            }
+            onSelectMerchant(chosen);
           }
         })
         .catch(console.error);
-    } else {
-      // Poll pending approvals
+    } else if (authUser.role === 'merchant') {
+      // Poll pending approvals for merchant
       approvalService
         .getApprovals({ merchant_id: currentMerchant.id, status: 'PENDING' })
         .then((apprs) => setPendingApprovalsCount(apprs.length))
         .catch(() => setPendingApprovalsCount(0));
     }
-  }, [currentMerchant, onSelectMerchant, location.pathname]);
+  }, [currentMerchant, onSelectMerchant, location.pathname, authUser]);
 
   const getPageTitle = () => {
     switch (location.pathname) {
       case '/dashboard':
         return 'Executive Overview';
-      case '/demo':
-        return '3-Minute Judge Demo Screen';
       case '/agent-commerce':
         return 'Agent-to-Agent Commerce Hub';
       case '/agent-commerce/inspector':
@@ -106,85 +113,67 @@ export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchan
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="brand-icon">
-            <Store size={22} />
+            <Store size={20} />
           </div>
           <div className="brand-info">
-            <h1>Agentic Commerce</h1>
-            <span>AI Merchant Hub</span>
+            <h1>Vendex AI</h1>
+            <span>{authUser.role === 'client' ? 'Client Buyer Portal' : 'AI Merchant Hub'}</span>
           </div>
         </div>
 
-        <nav className="nav-section">
-          <div className="nav-heading">Platform</div>
+        {authUser.role === 'client' ? (
+          <nav className="nav-section">
+            <div className="nav-heading">Client Shopping</div>
+            <NavLink
+              to="/ai-buyer"
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              <ShoppingCart size={18} color="#15803D" />
+              <span>AI Buyer Simulator</span>
+            </NavLink>
+            <NavLink
+              to="/orders"
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              <ShoppingBag size={18} />
+              <span>My Orders</span>
+            </NavLink>
+            <NavLink
+              to="/transactions"
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              <CreditCard size={18} color="#15803D" />
+              <span>My Transactions</span>
+            </NavLink>
+          </nav>
+        ) : (
+          <nav className="nav-section">
+          <div className="nav-heading">1. Store Setup &amp; Core</div>
           <NavLink
             to="/dashboard"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <LayoutDashboard size={18} />
+            <LayoutDashboard size={17} />
             <span>Dashboard</span>
           </NavLink>
-
-          <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Agent-to-Agent Protocol (Phase 6)
-          </div>
-
           <NavLink
-            to="/demo"
+            to="/products"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-            style={({ isActive }) => ({
-              background: isActive
-                ? 'linear-gradient(135deg, rgba(5, 150, 105, 0.3) 0%, rgba(16, 185, 129, 0.2) 100%)'
-                : 'rgba(16, 185, 129, 0.08)',
-              borderColor: 'rgba(16, 185, 129, 0.3)',
-              color: '#34D399',
-            })}
           >
-            <Play size={18} color="#34D399" />
-            <span style={{ fontWeight: 700 }}>Judge Demo (3-Min)</span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: '0.65rem',
-                fontWeight: 800,
-                padding: '2px 6px',
-                borderRadius: '8px',
-                background: 'rgba(52, 211, 153, 0.2)',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.35)',
-              }}
-            >
-              LIVE
-            </span>
+            <Package size={18} />
+            <span>Products</span>
           </NavLink>
-
           <NavLink
-            to="/agent-commerce"
+            to="/customers"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <Cpu size={18} color="#818CF8" />
-            <span>Agent Commerce Hub</span>
-          </NavLink>
-
-          <NavLink
-            to="/agent-commerce/inspector"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Sliders size={18} color="#38BDF8" />
-            <span>Protocol Inspector</span>
-          </NavLink>
-
-          <NavLink
-            to="/agent-commerce/readiness"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Sparkles size={18} color="#F59E0B" />
-            <span>Commerce Readiness</span>
+            <Users size={18} />
+            <span>Customers</span>
           </NavLink>
 
           <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Merchant Intelligence
+            2. AI Growth &amp; Governance
           </div>
-
           <NavLink
             to="/ai-assistant"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -192,45 +181,6 @@ export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchan
             <Bot size={18} color="#818CF8" />
             <span>AI Growth Agent</span>
           </NavLink>
-
-          <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Agentic Interface (Phase 4)
-          </div>
-
-          <NavLink
-            to="/ai-commerce"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Globe size={18} color="#38BDF8" />
-            <span>AI Readiness</span>
-          </NavLink>
-
-          <NavLink
-            to="/ai-buyer"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <ShoppingCart size={18} color="#34D399" />
-            <span>AI Buyer Simulator</span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: '0.65rem',
-                fontWeight: 800,
-                padding: '2px 6px',
-                borderRadius: '8px',
-                background: 'rgba(52, 211, 153, 0.2)',
-                color: '#34d399',
-                border: '1px solid rgba(52, 211, 153, 0.35)',
-              }}
-            >
-              DEMO
-            </span>
-          </NavLink>
-
-          <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Growth & Governance
-          </div>
-
           <NavLink
             to="/approvals"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -245,16 +195,15 @@ export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchan
                   fontWeight: 800,
                   padding: '2px 7px',
                   borderRadius: '10px',
-                  background: 'rgba(245, 158, 11, 0.25)',
-                  color: '#fbbf24',
-                  border: '1px solid rgba(245, 158, 11, 0.4)',
+                  background: '#FEF3C7',
+                  color: '#B45309',
+                  border: '1px solid #FDE68A',
                 }}
               >
                 {pendingApprovalsCount}
               </span>
             )}
           </NavLink>
-
           <NavLink
             to="/campaigns"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -263,38 +212,42 @@ export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchan
             <span>Campaigns</span>
           </NavLink>
 
+          <div className="nav-heading" style={{ marginTop: '14px' }}>
+            3. AI Readiness &amp; Protocol
+          </div>
           <NavLink
-            to="/audit"
+            to="/ai-commerce"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <History size={18} color="#C084FC" />
-            <span>Audit Trail</span>
+            <Globe size={18} color="#38BDF8" />
+            <span>AI Readiness</span>
+          </NavLink>
+          <NavLink
+            to="/agent-commerce/readiness"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Sparkles size={18} color="#F59E0B" />
+            <span>Commerce Readiness</span>
+          </NavLink>
+          <NavLink
+            to="/agent-commerce"
+            end
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Cpu size={18} color="#818CF8" />
+            <span>Agent Commerce Hub</span>
+          </NavLink>
+          <NavLink
+            to="/agent-commerce/inspector"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <Sliders size={18} color="#38BDF8" />
+            <span>Protocol Inspector</span>
           </NavLink>
 
           <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Payments & Money (Phase 5)
+            4. Orders, Payments &amp; Audit
           </div>
-
-          <NavLink
-            to="/transactions"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <CreditCard size={18} color="#34D399" />
-            <span>Transactions</span>
-          </NavLink>
-
-          <div className="nav-heading" style={{ marginTop: '14px' }}>
-            Commerce Core
-          </div>
-
-          <NavLink
-            to="/products"
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            <Package size={18} />
-            <span>Products</span>
-          </NavLink>
-
           <NavLink
             to="/orders"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
@@ -302,59 +255,55 @@ export const Layout: React.FC<LayoutProps> = ({ currentMerchant, onSelectMerchan
             <ShoppingBag size={18} />
             <span>Orders</span>
           </NavLink>
-
           <NavLink
-            to="/customers"
+            to="/transactions"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
-            <Users size={18} />
-            <span>Customers</span>
+            <CreditCard size={18} color="#15803D" />
+            <span>Transactions</span>
+          </NavLink>
+          <NavLink
+            to="/audit"
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            <History size={18} color="#7C3AED" />
+            <span>Audit Trail</span>
           </NavLink>
         </nav>
-
-        <div className="sidebar-footer">
-          <div className="merchant-badge-card">
-            <div className="merchant-badge-header">
-              <span className="merchant-badge-title">
-                {currentMerchant ? currentMerchant.name : 'Loading Store...'}
-              </span>
-              <span className="status-dot" title="Active Merchant" />
-            </div>
-            <div className="merchant-badge-sub">
-              {currentMerchant ? `${currentMerchant.currency} Store (ID: ${currentMerchant.id})` : 'Initializing...'}
-            </div>
-          </div>
-        </div>
+        )}
       </aside>
 
       {/* Main Content Area */}
       <div className="main-wrapper">
-        <header className="top-header">
+        <header className="top-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="header-left">
             <h2 className="page-title">{getPageTitle()}</h2>
           </div>
-
-          <div className="header-right">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span
               className="badge-tag"
               style={{
-                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%)',
-                color: '#38bdf8',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: authUser.role === 'client' ? 'rgba(52, 211, 153, 0.14)' : 'rgba(99, 102, 241, 0.14)',
+                color: authUser.role === 'client' ? '#34d399' : '#818cf8',
+                padding: '6px 10px',
               }}
             >
-              Phase 4: AI Catalog & Commerce Interface
+              <UserCheck size={14} />
+              {authUser.name} ({authUser.role === 'client' ? 'Client' : 'Merchant'})
             </span>
-            {apiHealthy !== null && (
-              <span
-                className={`badge-tag ${apiHealthy ? 'badge-health' : 'badge-tag'}`}
-                style={!apiHealthy ? { background: 'rgba(239, 68, 68, 0.15)', color: '#f87171' } : {}}
-              >
-                {apiHealthy ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
-                {apiHealthy ? 'FastAPI Online' : 'API Offline'}
-              </span>
-            )}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '6px 10px', fontSize: '0.8rem', gap: '6px' }}
+              onClick={onLogout}
+              title="Sign Out"
+            >
+              <LogOut size={14} />
+              Sign Out
+            </button>
           </div>
         </header>
 

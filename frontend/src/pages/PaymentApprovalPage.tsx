@@ -10,6 +10,7 @@ import {
   Info,
   Clock,
   Activity,
+  ArrowLeft,
 } from 'lucide-react';
 import { paymentService } from '../services/paymentService';
 import type { PaymentIntent, RazorpayOrder } from '../types';
@@ -46,7 +47,7 @@ export const PaymentApprovalPage: React.FC = () => {
       const data = await paymentService.getPaymentIntent(intentId);
       setIntent(data);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Failed to load payment intent');
+      setError(err?.response?.data?.detail || err?.message || 'Failed to load payment intent');
     } finally {
       setLoading(false);
     }
@@ -63,10 +64,9 @@ export const PaymentApprovalPage: React.FC = () => {
         'Explicit authorization from Payment Approval Gate'
       );
       setActiveRazorpayOrder(rzpOrder);
-      // Reload intent to show APPROVED
       await loadIntent(intent.id);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Payment approval failed');
+      setError(err?.response?.data?.detail || err?.message || 'Payment approval failed');
     } finally {
       setApproving(false);
     }
@@ -85,7 +85,7 @@ export const PaymentApprovalPage: React.FC = () => {
       setIntent(rejectedIntent);
       setShowRejectModal(false);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Payment rejection failed');
+      setError(err?.response?.data?.detail || err?.message || 'Payment rejection failed');
     } finally {
       setRejecting(false);
     }
@@ -96,7 +96,6 @@ export const PaymentApprovalPage: React.FC = () => {
     setIsProcessingCheckout(true);
     try {
       const mockPaymentId = `pay_test_${Math.random().toString(36).substring(2, 10)}`;
-      // In test mode, our backend supports simulated signature verification
       const verifyRes = await paymentService.verifyPayment({
         payment_intent_id: intent.id,
         razorpay_order_id: activeRazorpayOrder.razorpay_order_id,
@@ -107,7 +106,7 @@ export const PaymentApprovalPage: React.FC = () => {
       setActiveRazorpayOrder(null);
       await loadIntent(intent.id);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Verification failed');
+      setError(err?.response?.data?.detail || err?.message || 'Verification failed');
     } finally {
       setIsProcessingCheckout(false);
     }
@@ -117,214 +116,352 @@ export const PaymentApprovalPage: React.FC = () => {
     if (!activeRazorpayOrder || !intent) return;
     setIsProcessingCheckout(true);
     try {
-      await paymentService.simulateFailure(intent.id, 'Simulated Card Declined (Test Mode)');
+      await paymentService.simulateFailure((activeRazorpayOrder as any).payment_id ?? intent.id, 'Simulated Card Declined (Test Mode)');
       setActiveRazorpayOrder(null);
       await loadIntent(intent.id);
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Failure simulation error');
+      setError(err?.response?.data?.detail || err?.message || 'Failure simulation error');
     } finally {
       setIsProcessingCheckout(false);
     }
   };
 
-  const getRiskBadge = (level: string) => {
-    switch (level) {
-      case 'LOW':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-800/60">
-            <CheckCircle className="w-3 h-3 mr-1" /> Risk: LOW (≤25% limit)
-          </span>
-        );
-      case 'MEDIUM':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-950/80 text-amber-400 border border-amber-800/60">
-            <AlertTriangle className="w-3 h-3 mr-1" /> Risk: MEDIUM (25%-75% limit)
-          </span>
-        );
-      case 'HIGH':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-950/80 text-orange-400 border border-orange-800/60">
-            <AlertTriangle className="w-3 h-3 mr-1" /> Risk: HIGH (&gt;75% limit)
-          </span>
-        );
-      case 'BLOCKED':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-950/80 text-red-400 border border-red-800/60">
-            <XCircle className="w-3 h-3 mr-1" /> Risk: BLOCKED (Exceeds Policy)
-          </span>
-        );
-      default:
-        return null;
-    }
+  const renderRiskBadge = (level: string) => {
+    const palette: Record<string, { bg: string; color: string; border: string; label: string }> = {
+      LOW: {
+        bg: '#DCFCE7',
+        color: '#15803D',
+        border: '#86EFAC',
+        label: 'Risk: LOW (≤25% limit)',
+      },
+      MEDIUM: {
+        bg: '#FEF3C7',
+        color: '#B45309',
+        border: '#FDE68A',
+        label: 'Risk: MEDIUM (25%–75% limit)',
+      },
+      HIGH: {
+        bg: '#FFEDD5',
+        color: '#C2410C',
+        border: '#FDBA74',
+        label: 'Risk: HIGH (>75% limit)',
+      },
+      BLOCKED: {
+        bg: '#FEE2E2',
+        color: '#B91C1C',
+        border: '#FCA5A5',
+        label: 'Risk: BLOCKED (Exceeds Policy)',
+      },
+    };
+    const style = palette[level];
+    if (!style) return null;
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '5px 12px',
+          borderRadius: '999px',
+          fontSize: '0.75rem',
+          fontWeight: 700,
+          background: style.bg,
+          color: style.color,
+          border: `1px solid ${style.border}`,
+        }}
+      >
+        {level === 'LOW' ? <CheckCircle size={13} /> : level === 'BLOCKED' ? <XCircle size={13} /> : <AlertTriangle size={13} />}
+        {style.label}
+      </span>
+    );
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'PENDING_APPROVAL':
-        return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <Clock className="w-3.5 h-3.5 mr-1 animate-pulse" /> Awaiting Human Approval
-          </span>
-        );
-      case 'APPROVED':
-        return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
-            <CheckCircle className="w-3.5 h-3.5 mr-1" /> Approved & Checkout Created
-          </span>
-        );
-      case 'COMPLETED':
-        return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle className="w-3.5 h-3.5 mr-1" /> Payment Captured (PAID)
-          </span>
-        );
-      case 'REJECTED':
-        return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20">
-            <XCircle className="w-3.5 h-3.5 mr-1" /> Rejected by Merchant
-          </span>
-        );
-      case 'FAILED':
-        return (
-          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <XCircle className="w-3.5 h-3.5 mr-1" /> Payment Failed
-          </span>
-        );
-      default:
-        return null;
-    }
+  const renderStatusBadge = (status: string) => {
+    const palette: Record<string, { bg: string; color: string; border: string; label: string }> = {
+      PENDING_APPROVAL: {
+        bg: '#FEF3C7',
+        color: '#B45309',
+        border: '#FDE68A',
+        label: 'Awaiting Human Approval',
+      },
+      APPROVED: {
+        bg: '#DBEAFE',
+        color: '#1D4ED8',
+        border: '#93C5FD',
+        label: 'Approved & Checkout Created',
+      },
+      COMPLETED: {
+        bg: '#DCFCE7',
+        color: '#15803D',
+        border: '#86EFAC',
+        label: 'Payment Captured (PAID)',
+      },
+      REJECTED: {
+        bg: '#FEE2E2',
+        color: '#B91C1C',
+        border: '#FCA5A5',
+        label: 'Rejected by Merchant',
+      },
+      FAILED: {
+        bg: '#FFE4E6',
+        color: '#BE123C',
+        border: '#FDA4AF',
+        label: 'Payment Failed',
+      },
+    };
+    const style = palette[status];
+    if (!style) return null;
+    return (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '6px',
+          padding: '5px 12px',
+          borderRadius: '999px',
+          fontSize: '0.75rem',
+          fontWeight: 700,
+          background: style.bg,
+          color: style.color,
+          border: `1px solid ${style.border}`,
+        }}
+      >
+        {status === 'PENDING_APPROVAL' ? <Clock size={13} /> : status === 'REJECTED' || status === 'FAILED' ? <XCircle size={13} /> : <CheckCircle size={13} />}
+        {style.label}
+      </span>
+    );
   };
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center space-y-3">
-          <Activity className="w-10 h-10 text-indigo-500 animate-spin mx-auto" />
-          <p className="text-slate-400 text-sm">Evaluating payment safety bounds...</p>
-        </div>
+      <div
+        className="glass-card"
+        style={{
+          padding: '60px 24px',
+          textAlign: 'center',
+          maxWidth: '640px',
+          margin: '40px auto',
+          background: '#FFFFFF',
+          border: '1px solid var(--border-subtle)',
+        }}
+      >
+        <Activity size={36} color="#6366F1" className="spinning" style={{ margin: '0 auto 12px' }} />
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+          Evaluating payment safety bounds...
+        </p>
       </div>
     );
   }
 
   if (error || !intent) {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="bg-red-950/40 border border-red-800/60 p-6 rounded-2xl text-center space-y-4">
-          <AlertTriangle className="w-12 h-12 text-red-400 mx-auto" />
-          <h2 className="text-xl font-bold text-white">Payment Proposal Error</h2>
-          <p className="text-slate-300 text-sm">{error || 'Payment intent could not be loaded.'}</p>
-          <div className="pt-2">
-            <button
-              onClick={() => navigate('/buyer')}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium transition"
-            >
-              ← Return to AI Buyer Simulator
-            </button>
-          </div>
-        </div>
+      <div
+        className="glass-card"
+        style={{
+          maxWidth: '640px',
+          margin: '32px auto',
+          padding: '32px',
+          textAlign: 'center',
+          background: '#FEF2F2',
+          border: '1px solid #FECACA',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '14px',
+        }}
+      >
+        <AlertTriangle size={40} color="#DC2626" />
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#991B1B' }}>
+          Payment Proposal Error
+        </h2>
+        <p style={{ fontSize: '0.875rem', color: '#7F1D1D' }}>
+          {error || 'Payment intent could not be loaded.'}
+        </p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => navigate('/ai-buyer')}
+          style={{ gap: '6px' }}
+        >
+          <ArrowLeft size={15} /> Return to AI Buyer Simulator
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-12">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-800 pb-6">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              Phase 5: Razorpay Test Mode
+    <div style={{ maxWidth: '1080px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px', paddingBottom: '32px' }}>
+      {/* Header Banner */}
+      <div
+        className="glass-card"
+        style={{
+          padding: '22px 24px',
+          background: '#FFFFFF',
+          border: '1px solid var(--border-subtle)',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '16px',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <Link
+              to="/ai-buyer"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: 'var(--text-muted)',
+                textDecoration: 'none',
+              }}
+            >
+              <ArrowLeft size={14} /> AI Buyer
+            </Link>
+            <span
+              style={{
+                padding: '3px 10px',
+                borderRadius: '999px',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                background: '#EEF2FF',
+                color: '#4338CA',
+                border: '1px solid #C7D2FE',
+              }}
+            >
+              Razorpay Test Mode
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <span
+              style={{
+                padding: '3px 10px',
+                borderRadius: '999px',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                background: '#ECFDF5',
+                color: '#047857',
+                border: '1px solid #A7F3D0',
+              }}
+            >
               Zero Production Money Movement
             </span>
           </div>
-          <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-3">
-            <Shield className="w-8 h-8 text-emerald-400" />
+
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Shield size={24} color="#10B981" />
             Payment Approval & Explainability Gate
           </h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Every money action is explainable, bounded and gated before any test payment execution.
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Every money action is explainable, bounded, and gated behind explicit human authorization before any test payment executes.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {getStatusBadge(intent.status)}
-          {getRiskBadge(intent.risk_level)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          {renderStatusBadge(intent.status)}
+          {renderRiskBadge(intent.risk_level)}
         </div>
       </div>
 
-      {/* Main Approval Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column: Core Financial Proposal & Safety Ledger */}
-        <div className="lg:col-span-2 space-y-6">
+      {/* Main Two-Column Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.7fr) minmax(0, 1fr)', gap: '20px', alignItems: 'start' }}>
+        {/* Left Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Financial Breakdown Card */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl -mr-10 -mt-10" />
-
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+          <div
+            className="glass-card"
+            style={{
+              padding: '24px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '18px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+                paddingBottom: '16px',
+                borderBottom: '1px solid var(--border-subtle)',
+              }}
+            >
               <div>
-                <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                <div style={{ fontSize: '0.725rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)' }}>
                   Proposal Reference
-                </span>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2 mt-0.5">
-                  Payment Intent #{intent.id}
-                  <span className="text-xs font-normal text-slate-400">
+                </div>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '4px' }}>
+                  Payment Intent #{intent.id}{' '}
+                  <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-muted)' }}>
                     for Order #{intent.order_id}
                   </span>
                 </h3>
               </div>
-              <div className="text-right">
-                <span className="text-xs text-slate-400 uppercase tracking-wider font-semibold">
+
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontSize: '0.725rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-dim)' }}>
                   Requested Amount
-                </span>
-                <div className="text-2xl font-extrabold text-emerald-400">
-                  ₹{intent.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  <span className="text-xs font-semibold text-slate-400 ml-1.5">
-                    {intent.currency}
+                </div>
+                <div className="mono" style={{ fontSize: '1.6rem', fontWeight: 800, color: '#059669', marginTop: '2px' }}>
+                  ₹{(intent.amount ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}{' '}
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                    {intent.currency || 'INR'}
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Explainability Narrative */}
-            <div className="mt-5 p-4 rounded-xl bg-slate-950/70 border border-slate-800/80 space-y-2">
-              <div className="flex items-center gap-2 text-indigo-400 text-xs font-semibold uppercase tracking-wider">
-                <Info className="w-4 h-4" /> Why this payment is permitted
+            <div
+              style={{
+                padding: '16px',
+                borderRadius: '10px',
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#4F46E5' }}>
+                <Info size={15} /> Why this payment is permitted
               </div>
-              <p className="text-slate-200 text-sm leading-relaxed font-sans">
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-main)', lineHeight: '1.55' }}>
                 {intent.explainability || intent.reason}
               </p>
             </div>
 
             {/* Bounded Limits & Policy Details */}
             {intent.policy_check && (
-              <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/60">
-                <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/40">
-                  <span className="text-[11px] text-slate-400 block font-medium">Single Limit</span>
-                  <span className="text-sm font-semibold text-white">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px' }}>
+                <div style={{ padding: '12px', borderRadius: '8px', background: '#F9FAFB', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: 600 }}>Single Limit</div>
+                  <div className="mono" style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>
                     ₹{intent.policy_check.max_transaction_limit.toLocaleString('en-IN')}
-                  </span>
+                  </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/40">
-                  <span className="text-[11px] text-slate-400 block font-medium">Daily Limit</span>
-                  <span className="text-sm font-semibold text-white">
+                <div style={{ padding: '12px', borderRadius: '8px', background: '#F9FAFB', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: 600 }}>Daily Limit</div>
+                  <div className="mono" style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '2px' }}>
                     ₹{intent.policy_check.daily_limit.toLocaleString('en-IN')}
-                  </span>
+                  </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/40">
-                  <span className="text-[11px] text-slate-400 block font-medium">Today's Spend</span>
-                  <span className="text-sm font-semibold text-amber-400">
+                <div style={{ padding: '12px', borderRadius: '8px', background: '#F9FAFB', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: 600 }}>Today&apos;s Spend</div>
+                  <div className="mono" style={{ fontSize: '0.95rem', fontWeight: 700, color: '#D97706', marginTop: '2px' }}>
                     ₹{intent.policy_check.today_spent.toLocaleString('en-IN')}
-                  </span>
+                  </div>
                 </div>
-                <div className="p-3 rounded-xl bg-slate-950/40 border border-slate-800/40">
-                  <span className="text-[11px] text-slate-400 block font-medium">
-                    Remaining Daily
-                  </span>
-                  <span className="text-sm font-semibold text-emerald-400">
+                <div style={{ padding: '12px', borderRadius: '8px', background: '#F9FAFB', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)', fontWeight: 600 }}>Remaining Daily</div>
+                  <div className="mono" style={{ fontSize: '0.95rem', fontWeight: 700, color: '#059669', marginTop: '2px' }}>
                     ₹{intent.policy_check.remaining_daily_limit.toLocaleString('en-IN')}
-                  </span>
+                  </div>
                 </div>
               </div>
             )}
@@ -332,38 +469,77 @@ export const PaymentApprovalPage: React.FC = () => {
 
           {/* Action Gate Section */}
           {intent.status === 'PENDING_APPROVAL' && (
-            <div className="bg-gradient-to-r from-emerald-950/30 via-slate-900 to-slate-900 border border-emerald-500/30 rounded-2xl p-6 shadow-2xl space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                  <Lock className="w-5 h-5" />
+            <div
+              className="glass-card"
+              style={{
+                padding: '22px 24px',
+                background: 'linear-gradient(135deg, #ECFDF5 0%, #FFFFFF 100%)',
+                border: '1px solid #6EE7B7',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '10px',
+                    background: '#D1FAE5',
+                    border: '1px solid #6EE7B7',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#059669',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Lock size={20} />
                 </div>
                 <div>
-                  <h4 className="text-base font-bold text-white">
+                  <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     Human-in-the-Loop Authorization Gate
                   </h4>
-                  <p className="text-xs text-slate-400">
-                    Autonomous money movement is strictly disabled. You must explicitly authorize
-                    this charge.
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Autonomous money movement is strictly disabled. You must explicitly authorize this charge.
                   </p>
                 </div>
               </div>
 
-              <div className="pt-3 flex flex-col sm:flex-row gap-3">
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                 <button
                   id="btn-approve-pay"
+                  type="button"
                   onClick={handleApproveAndPay}
                   disabled={approving}
-                  className="flex-1 flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-950 transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                  className="btn btn-primary"
+                  style={{
+                    flex: 1,
+                    minWidth: '200px',
+                    padding: '12px 20px',
+                    background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)',
+                    fontWeight: 700,
+                    fontSize: '0.9rem',
+                    gap: '8px',
+                  }}
                 >
-                  <Lock className="w-4 h-4" />
+                  <Lock size={16} />
                   {approving ? 'Creating Razorpay Order...' : 'APPROVE & PAY'}
                 </button>
 
                 <button
                   id="btn-reject-proposal"
+                  type="button"
                   onClick={() => setShowRejectModal(true)}
                   disabled={approving}
-                  className="px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-red-950/60 hover:text-red-300 text-slate-300 font-semibold text-sm border border-slate-700 transition active:scale-[0.98] cursor-pointer"
+                  className="btn btn-secondary"
+                  style={{
+                    padding: '12px 18px',
+                    color: '#DC2626',
+                    borderColor: '#FCA5A5',
+                    fontWeight: 600,
+                  }}
                 >
                   Reject Proposal
                 </button>
@@ -373,27 +549,31 @@ export const PaymentApprovalPage: React.FC = () => {
 
           {/* Successful Payment Notification */}
           {paymentSuccessData && (
-            <div className="p-5 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-200 space-y-3">
-              <div className="flex items-center gap-3 text-emerald-400 font-bold">
-                <CheckCircle className="w-6 h-6" />
-                <span>Payment Verified & Order Marked PAID!</span>
+            <div
+              className="glass-card"
+              style={{
+                padding: '20px 24px',
+                background: '#ECFDF5',
+                border: '1px solid #6EE7B7',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#047857', fontWeight: 800, fontSize: '1rem' }}>
+                <CheckCircle size={20} />
+                <span>Payment Verified &amp; Order Marked PAID!</span>
               </div>
-              <p className="text-xs text-emerald-300/90 leading-relaxed">
-                Cryptographic HMAC-SHA256 signature verified by the server. Razorpay payment ID:{' '}
-                <code>{paymentSuccessData.payment_id}</code>. Order #{paymentSuccessData.order_id}{' '}
-                has moved to <strong>PAID</strong> status.
+              <p style={{ fontSize: '0.85rem', color: '#065F46', lineHeight: '1.5' }}>
+                Cryptographic HMAC-SHA256 signature verified by the server. Payment ID:{' '}
+                <code className="mono">{paymentSuccessData.payment_id}</code>. Order #{paymentSuccessData.order_id} has moved to{' '}
+                <strong>PAID</strong> status.
               </p>
-              <div className="pt-2 flex gap-3">
-                <Link
-                  to={`/transactions`}
-                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold transition"
-                >
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <Link to="/transactions" className="btn btn-primary btn-sm" style={{ background: '#059669', textDecoration: 'none' }}>
                   View in Transactions Ledger →
                 </Link>
-                <Link
-                  to={`/orders`}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
-                >
+                <Link to="/orders" className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
                   View Order List
                 </Link>
               </div>
@@ -402,60 +582,71 @@ export const PaymentApprovalPage: React.FC = () => {
         </div>
 
         {/* Right Column: Invariants & Meta */}
-        <div className="space-y-6">
-          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-            <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-2">
-              <Shield className="w-4 h-4 text-indigo-400" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div
+            className="glass-card"
+            style={{
+              padding: '20px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <h4 style={{ fontSize: '0.775rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Shield size={15} color="#6366F1" />
               Safety Guarantee Invariants
             </h4>
 
-            <ul className="space-y-3 text-xs text-slate-300">
-              <li className="flex items-start gap-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-                <span>
-                  <strong>Explainable:</strong> Detailed justification is generated deterministically before charging.
-                </span>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: '1.45' }}>
+              <li>
+                <strong style={{ color: 'var(--text-main)' }}>• Explainable:</strong> Detailed justification is generated deterministically before charging.
               </li>
-              <li className="flex items-start gap-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-                <span>
-                  <strong>Bounded:</strong> Single payment is bounded to ₹5,000 max & ₹25,000 daily spend limit.
-                </span>
+              <li>
+                <strong style={{ color: 'var(--text-main)' }}>• Bounded:</strong> Single payment is bounded to ₹5,000 max &amp; ₹25,000 daily spend limit.
               </li>
-              <li className="flex items-start gap-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-                <span>
-                  <strong>Gated:</strong> Requires human authorization via explicit <code>[APPROVE & PAY]</code>.
-                </span>
+              <li>
+                <strong style={{ color: 'var(--text-main)' }}>• Gated:</strong> Requires human authorization via explicit <code className="mono">[APPROVE &amp; PAY]</code>.
               </li>
-              <li className="flex items-start gap-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 shrink-0" />
-                <span>
-                  <strong>Secret Isolation:</strong> Razorpay secret key is kept on the server and never sent to LLM or frontend.
-                </span>
+              <li>
+                <strong style={{ color: 'var(--text-main)' }}>• Secret Isolation:</strong> Razorpay secret key stays on the server and is never exposed to LLM or frontend.
               </li>
             </ul>
           </div>
 
-          <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-3 text-xs text-slate-400">
-            <h4 className="text-xs uppercase tracking-wider text-slate-400 font-bold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-slate-500" />
-              Metadata & Expiry
+          <div
+            className="glass-card"
+            style={{
+              padding: '20px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              fontSize: '0.8rem',
+            }}
+          >
+            <h4 style={{ fontSize: '0.775rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Clock size={15} color="#64748B" />
+              Metadata &amp; Expiry
             </h4>
-            <div className="flex justify-between py-1 border-b border-slate-800/60">
-              <span>Proposed At:</span>
-              <span className="text-slate-200">{new Date(intent.created_at).toLocaleTimeString()}</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+              <span style={{ color: 'var(--text-dim)' }}>Proposed At:</span>
+              <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
+                {intent.created_at ? new Date(intent.created_at).toLocaleTimeString() : '—'}
+              </span>
             </div>
             {intent.approved_by && (
-              <div className="flex justify-between py-1 border-b border-slate-800/60">
-                <span>Authorized By:</span>
-                <span className="text-slate-200">{intent.approved_by}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ color: 'var(--text-dim)' }}>Authorized By:</span>
+                <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{intent.approved_by}</span>
               </div>
             )}
             {intent.idempotency_key && (
-              <div className="flex justify-between py-1">
-                <span>Idempotency Key:</span>
-                <span className="font-mono text-slate-300 truncate max-w-[120px]">{intent.idempotency_key}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
+                <span style={{ color: 'var(--text-dim)' }}>Idempotency Key:</span>
+                <span className="mono" style={{ color: 'var(--text-main)', fontSize: '0.75rem' }}>{intent.idempotency_key}</span>
               </div>
             )}
           </div>
@@ -464,68 +655,108 @@ export const PaymentApprovalPage: React.FC = () => {
 
       {/* Razorpay Test-Mode Simulated Checkout Modal */}
       {activeRazorpayOrder && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-5 animate-scale-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-sm">
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            className="glass-card"
+            style={{
+              width: '100%',
+              maxWidth: '440px',
+              padding: '24px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: '0 24px 48px rgba(15, 23, 42, 0.25)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '8px',
+                    background: '#2563EB',
+                    color: '#FFFFFF',
+                    fontWeight: 900,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
                   R
                 </div>
                 <div>
-                  <h3 className="font-bold text-white text-base">Razorpay Test Checkout</h3>
-                  <span className="text-[11px] text-blue-400 font-medium">Test Mode Simulation</span>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>Razorpay Test Checkout</h3>
+                  <span style={{ fontSize: '0.725rem', color: '#2563EB', fontWeight: 600 }}>Test Mode Simulation</span>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveRazorpayOrder(null)}
-                className="text-slate-400 hover:text-white text-xs font-semibold"
+                className="btn btn-secondary btn-sm"
               >
                 ✕ Cancel
               </button>
             </div>
 
-            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2 text-xs">
-              <div className="flex justify-between text-slate-400">
-                <span>Order ID:</span>
-                <span className="font-mono text-white font-medium">{activeRazorpayOrder.razorpay_order_id}</span>
+            <div style={{ padding: '14px', borderRadius: '10px', background: '#F8FAFC', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.825rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-dim)' }}>Order ID:</span>
+                <span className="mono" style={{ fontWeight: 600, color: 'var(--text-main)' }}>{activeRazorpayOrder.razorpay_order_id}</span>
               </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Amount:</span>
-                <span className="text-emerald-400 font-bold text-sm">
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-dim)' }}>Amount:</span>
+                <span className="mono" style={{ fontWeight: 800, color: '#059669', fontSize: '0.95rem' }}>
                   ₹{(activeRazorpayOrder.amount / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Smallest Unit (Paise):</span>
-                <span className="font-mono text-slate-300">{activeRazorpayOrder.amount} paise</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-dim)' }}>Smallest Unit:</span>
+                <span className="mono" style={{ color: 'var(--text-muted)' }}>{activeRazorpayOrder.amount} paise</span>
               </div>
             </div>
 
-            {/* Test Payment Simulation Details */}
-            <div className="p-3.5 rounded-xl bg-blue-950/40 border border-blue-800/40 text-[11px] text-blue-300 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold text-blue-200">
-                <CreditCard className="w-3.5 h-3.5" /> Simulated Test Instrument
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: '0.775rem', color: '#1E40AF', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}>
+                <CreditCard size={14} /> Simulated Test Instrument
               </div>
-              <div>Card: <code>4111 •••• •••• 1111</code> (Test Card)</div>
-              <div>Zero live money is moved. Demonstrates HMAC signature verification.</div>
+              <div>Card: <code className="mono">4111 •••• •••• 1111</code> (Test Card)</div>
+              <div>Zero live money is moved. Demonstrates HMAC-SHA256 signature verification.</div>
             </div>
 
-            {/* Simulated Checkout Buttons */}
-            <div className="space-y-2.5 pt-2">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button
                 id="btn-complete-rzp-test"
+                type="button"
                 onClick={handleSimulateSuccessfulPayment}
                 disabled={isProcessingCheckout}
-                className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition shadow-lg shadow-blue-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="btn btn-primary"
+                style={{ width: '100%', padding: '12px', background: '#2563EB', fontWeight: 700 }}
               >
                 {isProcessingCheckout ? 'Verifying HMAC Signature...' : 'Simulate Successful Payment'}
               </button>
 
               <button
                 id="btn-decline-rzp-test"
+                type="button"
                 onClick={handleSimulateBankDecline}
                 disabled={isProcessingCheckout}
-                className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-400 text-xs font-semibold border border-slate-700 transition cursor-pointer disabled:opacity-50"
+                className="btn btn-secondary"
+                style={{ width: '100%', padding: '10px', color: '#DC2626', borderColor: '#FCA5A5' }}
               >
                 Simulate Bank Decline (Test Recovery)
               </button>
@@ -536,36 +767,67 @@ export const PaymentApprovalPage: React.FC = () => {
 
       {/* Reject Proposal Modal */}
       {showRejectModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <XCircle className="w-5 h-5 text-red-400" /> Reject Payment Proposal
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.65)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            className="glass-card"
+            style={{
+              width: '100%',
+              maxWidth: '440px',
+              padding: '24px',
+              background: '#FFFFFF',
+              border: '1px solid var(--border-subtle)',
+              boxShadow: '0 24px 48px rgba(15, 23, 42, 0.25)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <XCircle size={20} color="#DC2626" /> Reject Payment Proposal
             </h3>
-            <p className="text-xs text-slate-400">
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
               Provide a reason for rejecting this AI payment request. It will be recorded in the immutable audit trail.
             </p>
             <div>
-              <label className="text-xs text-slate-300 font-medium block mb-1.5">Rejection Reason</label>
+              <label style={{ fontSize: '0.775rem', fontWeight: 600, color: 'var(--text-main)', display: 'block', marginBottom: '6px' }}>
+                Rejection Reason
+              </label>
               <textarea
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 rows={3}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white text-xs focus:outline-none focus:border-red-500"
+                className="form-input"
+                style={{ width: '100%', resize: 'vertical' }}
               />
             </div>
-            <div className="flex gap-3 pt-2">
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
-                onClick={handleReject}
-                disabled={rejecting}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition disabled:opacity-50"
-              >
-                {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
-              </button>
-              <button
+                type="button"
                 onClick={() => setShowRejectModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold"
+                className="btn btn-secondary"
               >
                 Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleReject}
+                disabled={rejecting}
+                className="btn btn-primary"
+                style={{ background: '#DC2626' }}
+              >
+                {rejecting ? 'Rejecting...' : 'Confirm Rejection'}
               </button>
             </div>
           </div>

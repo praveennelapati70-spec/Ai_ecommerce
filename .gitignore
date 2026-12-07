@@ -40,6 +40,10 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# .NET Build Artifacts
+bin/
+obj/
+
 # Documentation / Scratch
 docs/
 

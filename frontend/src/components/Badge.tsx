@@ -9,6 +9,19 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status }) =>
   switch (status) {
     case 'CONFIRMED':
       return <span className="status-pill status-confirmed">Confirmed</span>;
+    case 'SHIPPED':
+      return (
+        <span
+          className="status-pill"
+          style={{ background: 'rgba(56, 189, 248, 0.16)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)' }}
+        >
+          Shipped (Sent)
+        </span>
+      );
+    case 'DELIVERED':
+      return <span className="status-pill status-confirmed">Delivered</span>;
+    case 'PAID':
+      return <span className="status-pill status-confirmed">Paid</span>;
     case 'PENDING':
       return <span className="status-pill status-pending">Pending</span>;
     case 'CANCELLED':

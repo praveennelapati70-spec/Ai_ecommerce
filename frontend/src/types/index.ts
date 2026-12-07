@@ -1,4 +1,4 @@
-export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'FAILED';
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'PAID' | 'CANCELLED' | 'FAILED';
 
 export type OpportunityType = 'UPSELL' | 'CROSS_SELL' | 'BUNDLE' | 'SLOW_MOVING_PRODUCT';
 
@@ -113,6 +113,7 @@ export interface AIOrderItemResponse {
 export interface AIOrderResponse {
   order_id: number;
   merchant_id: number;
+  merchant_name?: string;
   status: string;
   items: AIOrderItemResponse[];
   total_amount: number;
@@ -124,6 +125,8 @@ export interface AIOrderResponse {
 
 export interface BuyerProductOption {
   id: number;
+  merchant_id?: number;
+  merchant_name?: string;
   name: string;
   category: string;
   price: number;
@@ -133,9 +136,31 @@ export interface BuyerProductOption {
   reason?: string | null;
 }
 
+export interface ExternalProduct {
+  store_name: string;
+  name: string;
+  category: string;
+  price: number;
+  currency: string;
+  original_price_display?: string;
+  availability: string;
+  url: string;
+}
+
+export interface ExternalOffer {
+  store_name: string;
+  query: string;
+  url: string;
+  source_type: string;
+  note?: string;
+}
+
 export interface BuyerChatResponse {
   response: string;
   candidates: BuyerProductOption[];
+  external_products?: ExternalProduct[];
+  external_offers?: ExternalOffer[];
+  source_mode?: 'both' | 'merchants' | 'external';
   selected_product?: BuyerProductOption | null;
   order_created?: AIOrderResponse | null;
   payment_intent?: PaymentIntent | null;
@@ -144,10 +169,24 @@ export interface BuyerChatResponse {
   is_fallback_mode?: boolean;
 }
 
+export interface RecommendedAddon {
+  campaign_id: number;
+  campaign_title: string;
+  product_id: number;
+  name: string;
+  category: string;
+  original_price: number;
+  discount_percentage: number;
+  discounted_price: number;
+  stock_quantity: number;
+  currency: string;
+}
+
 export interface BuyerSimulationResponse {
   success: boolean;
   order?: AIOrderResponse | null;
   payment_intent?: PaymentIntent | null;
+  recommended_addons?: RecommendedAddon[];
   error_message?: string | null;
   explainability: string;
   payment_note: string;
@@ -388,6 +427,8 @@ export interface Customer {
   id: number;
   name: string;
   email: string;
+  total_orders?: number;
+  total_spent?: number;
   created_at: string;
   updated_at: string;
 }
@@ -520,16 +561,29 @@ export interface PaymentVerificationResponse {
   verified_at: string;
 }
 
+export interface AuthUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'merchant' | 'client';
+  merchant_id?: number | null;
+  customer_id?: number | null;
+}
+
 export interface Payment {
   id: number;
   order_id: number;
   merchant_id: number;
+  customer_id?: number | null;
+  customer_name?: string | null;
+  customer_email?: string | null;
+  order_status?: string | null;
   payment_intent_id?: number | null;
   razorpay_order_id?: string | null;
   razorpay_payment_id?: string | null;
   amount: number;
   currency: string;
-  status: PaymentStatus;
+  status: PaymentStatus | 'PENDING_APPROVAL';
   payment_method: string;
   failure_reason?: string | null;
   created_at: string;
@@ -650,5 +704,20 @@ export interface AgentCommerceStats {
   successful_payments: number;
   blocked_transactions: number;
   currency: string;
+}
+
+export interface AiBuyerRecord {
+  buyer_id: string;
+  customer_name: string;
+  customer_email: string;
+  agent_type: string;
+  session_id: string;
+  trace_id: string;
+  status: string;
+  orders_count: number;
+  total_spent: number;
+  products_purchased?: string;
+  last_action: string;
+  last_active_at: string;
 }
 

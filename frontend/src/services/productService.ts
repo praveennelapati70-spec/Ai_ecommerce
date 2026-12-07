@@ -47,4 +47,22 @@ export const productService = {
       method: 'DELETE',
     });
   },
+
+  importFromUrl: (
+    merchantId: number,
+    url: string
+  ): Promise<{
+    success: boolean;
+    source_url: string;
+    strategy_used: string;
+    imported_count: number;
+    updated_count: number;
+    total_processed: number;
+    products: Product[];
+  }> => {
+    return request('/products/import-url', {
+      method: 'POST',
+      body: JSON.stringify({ merchant_id: merchantId, url }),
+    });
+  },
 };

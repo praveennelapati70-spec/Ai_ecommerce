@@ -16,10 +16,10 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({ proposal
         flexDirection: 'column',
         gap: '14px',
         padding: '18px 20px',
-        background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%)',
-        border: '1px solid rgba(99, 102, 241, 0.35)',
-        borderRadius: '14px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.3)',
+        background: '#FFFFFF',
+        border: '1px solid #E5E7EB',
+        borderRadius: '8px',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
       {/* Header Pill */}
@@ -78,7 +78,7 @@ export const ActionProposalCard: React.FC<ActionProposalCardProps> = ({ proposal
             Target Products
           </div>
           <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
-            {proposal.target_product_names.join(' + ') || `${proposal.target_product_ids.length} item(s)`}
+            {(proposal.target_product_names ?? []).join(' + ') || `${(proposal.target_product_ids ?? []).length} item(s)`}
           </div>
         </div>
 

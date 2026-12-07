@@ -97,14 +97,14 @@ export const OpportunityDetailsModal: React.FC<OpportunityDetailsModalProps> = (
                 Primary Target Product
               </span>
               <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '4px' }}>
-                {opportunity.primary_product_name}
+                {opportunity.primary_product_name || `Product #${opportunity.primary_product_id}`}
               </div>
               <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                 Product ID: #{opportunity.primary_product_id}
               </div>
             </div>
 
-            {opportunity.recommended_product_names.length > 0 && (
+            {(opportunity.recommended_product_names?.length ?? 0) > 0 && (
               <div
                 style={{
                   flex: 1,
@@ -119,10 +119,10 @@ export const OpportunityDetailsModal: React.FC<OpportunityDetailsModalProps> = (
                   Recommended Item(s)
                 </span>
                 <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '4px' }}>
-                  {opportunity.recommended_product_names.join(', ')}
+                  {(opportunity.recommended_product_names ?? []).join(', ')}
                 </div>
                 <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                  IDs: {opportunity.recommended_product_ids.map((id) => `#${id}`).join(', ')}
+                  IDs: {(opportunity.recommended_product_ids ?? []).map((id) => `#${id}`).join(', ')}
                 </div>
               </div>
             )}

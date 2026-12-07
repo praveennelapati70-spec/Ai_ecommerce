@@ -96,8 +96,11 @@ export const paymentService = {
   /**
    * List all payment transactions for a merchant.
    */
-  async listPayments(merchantId: number = 1, limit: number = 50): Promise<Payment[]> {
-    return request<Payment[]>(`/payments?merchant_id=${merchantId}&limit=${limit}`);
+  async listPayments(merchantId?: number, limit: number = 50, customerId?: number): Promise<Payment[]> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (merchantId) params.set('merchant_id', String(merchantId));
+    if (customerId) params.set('customer_id', String(customerId));
+    return request<Payment[]>(`/payments?${params.toString()}`);
   },
 
   /**

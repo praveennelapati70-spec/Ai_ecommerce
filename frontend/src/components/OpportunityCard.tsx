@@ -73,7 +73,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({
         padding: '20px',
         position: 'relative',
         border: `1px solid ${badge.border}`,
-        background: 'rgba(15, 23, 42, 0.7)',
+        background: '#FFFFFF',
       }}
     >
       {/* Header */}

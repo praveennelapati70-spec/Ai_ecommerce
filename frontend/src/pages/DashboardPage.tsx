@@ -11,10 +11,11 @@ import {
   Megaphone,
   Clock,
 } from 'lucide-react';
-import { AgentSummaryMetrics, Merchant, Order, Product } from '../types';
+import { AgentSummaryMetrics, CommerceReadinessResponse, Merchant, Order, Product } from '../types';
 import { productService } from '../services/productService';
 import { orderService } from '../services/orderService';
 import { agentService } from '../services/agentService';
+import { agentCommerceService } from '../services/agentCommerceService';
 import { StatCard } from '../components/StatCard';
 import { OrderStatusBadge, StockBadge } from '../components/Badge';
 
@@ -26,6 +27,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [aiMetrics, setAiMetrics] = useState<AgentSummaryMetrics | null>(null);
+  const [readiness, setReadiness] = useState<CommerceReadinessResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,14 +36,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [prodData, ordData, agentData] = await Promise.all([
+        const [prodData, ordData, agentData, readinessData] = await Promise.all([
           productService.getProducts({ merchant_id: currentMerchant.id }),
           orderService.getOrders({ merchant_id: currentMerchant.id }),
           agentService.getMetrics(currentMerchant.id).catch(() => null),
+          agentCommerceService.getReadiness(currentMerchant.id).catch(() => null),
         ]);
         setProducts(prodData);
         setOrders(ordData);
         setAiMetrics(agentData);
+        setReadiness(readinessData);
       } catch (err) {
         console.error('Failed to load dashboard metrics:', err);
       } finally {
@@ -98,14 +102,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
               </h3>
               <span
                 className="badge-tag"
-                style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#6ee7b7', border: '1px solid rgba(16, 185, 129, 0.3)' }}
+                style={{ background: '#DCFCE7', color: '#15803D', border: '1px solid #BBF7D0' }}
               >
                 <Sparkles size={12} /> Active
               </span>
             </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               {aiMetrics
-                ? `Identified ${aiMetrics.total_opportunities} opportunities. ${aiMetrics.pending_approvals_count} action proposal(s) awaiting your review.`
+                ? `Identified ${aiMetrics.total_opportunities ?? 0} opportunities. ${aiMetrics.pending_approvals_count ?? 0} action proposal(s) awaiting your review.`
                 : 'Analyzing catalog and historical order co-purchase affinities...'}
             </p>
           </div>
@@ -147,8 +151,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
         />
 
         <StatCard
+          label="AI Commerce Score"
+          value={loading ? '...' : `${readiness?.readiness_score ?? 0}%`}
+          icon={<Sparkles size={20} color="#34D399" />}
+          subtitle="Catalog, search, SKUs, inventory, orders, payments, policy & audit"
+          trend={readiness?.is_ready ? 'Ready' : 'Action Needed'}
+        />
+
+        <StatCard
           label="AI Revenue Potential"
-          value={loading ? '...' : aiMetrics ? `₹${aiMetrics.potential_revenue_impact.toLocaleString()}` : '₹0'}
+          value={loading ? '...' : aiMetrics ? `₹${(aiMetrics.potential_revenue_impact ?? 0).toLocaleString()}` : '₹0'}
           icon={<Sparkles size={20} color="#818CF8" />}
           subtitle="*AI-estimated potential gain"
         />
@@ -158,7 +170,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: '2fr 1fr',
+          gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
           gap: '24px',
         }}
       >
@@ -196,7 +208,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
                   recentOrders.map((ord) => (
                     <tr key={ord.id}>
                       <td className="mono cell-highlight">#{ord.id}</td>
-                      <td>{ord.customer?.name || `Customer #${ord.customer_id}`}</td>
+                      <td>{(ord as any).customer_name || ord.customer?.name || `Customer #${ord.customer_id}`}</td>
                       <td className="mono" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
                         ₹{ord.total_amount.toLocaleString()}
                       </td>
@@ -270,8 +282,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ currentMerchant })
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-              <TrendingUp size={18} color="#818CF8" />
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#c7d2fe' }}>
+              <TrendingUp size={18} color="#F34A10" />
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#1A1A1B' }}>
                 Governance & Safety Guardrails
               </h4>
             </div>

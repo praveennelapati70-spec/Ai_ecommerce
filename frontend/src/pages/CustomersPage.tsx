@@ -1,19 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Mail, Calendar, RefreshCw } from 'lucide-react';
-import { Customer, CustomerCreateInput, Order } from '../types';
+import { Mail, Calendar, RefreshCw } from 'lucide-react';
+import { Customer, Order } from '../types';
 import { customerService } from '../services/customerService';
 import { orderService } from '../services/orderService';
-import { CustomerModal } from '../components/CustomerModal';
 
 export const CustomersPage: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const fetchCustomersAndOrders = async () => {
+  const fetchCustomersAndOrders = async (silent: boolean = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [custList, ordList] = await Promise.all([
         customerService.getCustomers(),
         orderService.getOrders(),
@@ -23,18 +21,15 @@ export const CustomersPage: React.FC = () => {
     } catch (err) {
       console.error('Failed to load customers:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchCustomersAndOrders();
+    const timer = setInterval(() => fetchCustomersAndOrders(true), 5000);
+    return () => clearInterval(timer);
   }, []);
-
-  const handleCreateCustomer = async (data: CustomerCreateInput) => {
-    await customerService.createCustomer(data);
-    await fetchCustomersAndOrders();
-  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -44,7 +39,7 @@ export const CustomersPage: React.FC = () => {
             Customer Base
           </h3>
           <p style={{ fontSize: '0.825rem', color: 'var(--text-dim)' }}>
-            Registered purchasers and buyer profiles
+            Registered client accounts &amp; approved lifetime spend
           </p>
         </div>
 
@@ -52,17 +47,10 @@ export const CustomersPage: React.FC = () => {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={fetchCustomersAndOrders}
+            onClick={() => fetchCustomersAndOrders()}
             title="Refresh list"
           >
             <RefreshCw size={16} />
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setIsModalOpen(true)}
-          >
-            <Plus size={18} /> Add Customer
           </button>
         </div>
       </div>
@@ -95,9 +83,11 @@ export const CustomersPage: React.FC = () => {
               ) : (
                 customers.map((c) => {
                   const custOrders = orders.filter((o) => o.customer_id === c.id);
-                  const totalSpent = custOrders
-                    .filter((o) => o.status !== 'CANCELLED' && o.status !== 'FAILED')
+                  const computedSpent = custOrders
+                    .filter((o) => o.payment_status === 'PAID' || String(o.status) === 'PAID')
                     .reduce((sum, o) => sum + o.total_amount, 0);
+                  const totalOrders = c.total_orders ?? custOrders.length;
+                  const totalSpent = c.total_spent ?? computedSpent;
 
                   return (
                     <tr key={c.id}>
@@ -135,7 +125,7 @@ export const CustomersPage: React.FC = () => {
                       </td>
                       <td>
                         <span className="badge-tag" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                          {custOrders.length} {custOrders.length === 1 ? 'order' : 'orders'}
+                          {totalOrders} {totalOrders === 1 ? 'order' : 'orders'}
                         </span>
                       </td>
                       <td>
@@ -161,12 +151,6 @@ export const CustomersPage: React.FC = () => {
           </table>
         </div>
       </div>
-
-      <CustomerModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateCustomer}
-      />
     </div>
   );
 };

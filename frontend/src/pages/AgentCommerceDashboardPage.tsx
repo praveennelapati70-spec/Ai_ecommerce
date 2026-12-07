@@ -6,7 +6,6 @@ import {
   Cpu,
   CreditCard,
   Layers,
-  Play,
   Shield,
   ShoppingBag,
   Sliders,
@@ -14,7 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { agentCommerceService } from '../services/agentCommerceService';
-import type { AgentCommerceStats, Merchant } from '../types';
+import type { AgentCommerceStats, AiBuyerRecord, Merchant } from '../types';
 
 interface AgentCommerceDashboardPageProps {
   currentMerchant: Merchant | null;
@@ -22,6 +21,8 @@ interface AgentCommerceDashboardPageProps {
 
 export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProps> = ({ currentMerchant }) => {
   const [stats, setStats] = useState<AgentCommerceStats | null>(null);
+  const [buyers, setBuyers] = useState<AiBuyerRecord[]>([]);
+  const [showBuyersTable, setShowBuyersTable] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -31,8 +32,12 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
   const loadStats = async () => {
     try {
       setLoading(true);
-      const data = await agentCommerceService.getStats(currentMerchant?.id);
-      setStats(data);
+      const [statsData, buyersData] = await Promise.all([
+        agentCommerceService.getStats(currentMerchant?.id),
+        agentCommerceService.getBuyers(currentMerchant?.id),
+      ]);
+      setStats(statsData);
+      setBuyers(buyersData);
     } catch (err) {
       console.error('Failed to load agent commerce stats:', err);
     } finally {
@@ -47,7 +52,7 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
         className="glass-card"
         style={{
           padding: '24px',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          background: '#FFFFFF',
           border: '1px solid rgba(99, 102, 241, 0.3)',
           display: 'flex',
           justifyContent: 'space-between',
@@ -83,25 +88,6 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <Link
-            to="/demo"
-            className="btn btn-primary"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)',
-              fontWeight: 700,
-              textDecoration: 'none',
-              padding: '8px 16px',
-              borderRadius: '8px',
-              color: '#ffffff',
-            }}
-          >
-            <Play size={16} />
-            3-Min Judge Demo Screen
-          </Link>
-
           <Link
             to="/agent-commerce/inspector"
             className="btn btn-outline"
@@ -140,10 +126,18 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         <div
           className="glass-card"
+          role="button"
+          tabIndex={0}
+          onClick={() => setShowBuyersTable((prev) => !prev)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') setShowBuyersTable((prev) => !prev);
+          }}
           style={{
             padding: '20px',
-            background: 'rgba(255, 255, 255, 0.02)',
-            border: '1px solid var(--border-subtle)',
+            background: showBuyersTable ? '#EEF2FF' : 'rgba(255, 255, 255, 0.02)',
+            border: showBuyersTable ? '1px solid #6366F1' : '1px solid var(--border-subtle)',
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -153,8 +147,8 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
           <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-main)' }}>
             {loading ? '-' : stats?.active_sessions || 0}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#818CF8', marginTop: '4px' }}>
-            Stateful sessions active
+          <div style={{ fontSize: '0.75rem', color: '#4F46E5', marginTop: '4px', fontWeight: 600 }}>
+            {showBuyersTable ? 'Hide AI buyers table ▲' : 'Click to view AI buyers table ▼'}
           </div>
         </div>
 
@@ -238,6 +232,120 @@ export const AgentCommerceDashboardPage: React.FC<AgentCommerceDashboardPageProp
           </div>
         </div>
       </div>
+
+      {/* Active AI Buyers Table (Expandable on Click) */}
+      {showBuyersTable && (
+        <div
+          className="glass-card"
+          style={{
+            padding: '20px',
+            background: '#FFFFFF',
+            border: '1px solid var(--border-subtle)',
+            overflowX: 'auto',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                Active AI Buyers &amp; Agent Directory ({buyers.length})
+              </h3>
+              <p style={{ fontSize: '0.775rem', color: 'var(--text-dim)' }}>
+                Identifiable customer profiles, agent types, sessions, order totals, and latest activity.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowBuyersTable(false)}
+            >
+              Close
+            </button>
+          </div>
+
+          {buyers.length === 0 ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-dim)', fontSize: '0.85rem' }}>
+              No AI buyer activity recorded yet for this merchant. Try running a purchase in AI Buyer Simulator.
+            </div>
+          ) : (
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.825rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-dim)', fontSize: '0.725rem', textTransform: 'uppercase' }}>
+                  <th style={{ padding: '10px 12px' }}>Customer Name</th>
+                  <th style={{ padding: '10px 12px' }}>Agent Type</th>
+                  <th style={{ padding: '10px 12px' }}>Products Purchased</th>
+                  <th style={{ padding: '10px 12px' }}>Status</th>
+                  <th style={{ padding: '10px 12px' }}>Orders &amp; Spend</th>
+                  <th style={{ padding: '10px 12px' }}>Last Activity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buyers.map((b, idx) => (
+                  <tr key={`${b.buyer_id}-${b.session_id}-${idx}`} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{b.customer_name}</div>
+                      {b.customer_email && (
+                        <div style={{ fontSize: '0.725rem', color: 'var(--text-dim)' }}>{b.customer_email}</div>
+                      )}
+                    </td>
+                    <td style={{ padding: '12px' }}>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          fontSize: '0.725rem',
+                          fontWeight: 600,
+                          background: '#EEF2FF',
+                          color: '#4338CA',
+                          border: '1px solid #C7D2FE',
+                        }}
+                      >
+                        {b.agent_type}
+                      </span>
+                    </td>
+                    <td style={{ padding: '12px', maxWidth: '240px' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.8rem', lineHeight: '1.35' }}>
+                        {b.products_purchased || 'Browsing catalog'}
+                      </div>
+                      <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-dim)', marginTop: '2px' }}>
+                        {b.buyer_id} • {b.session_id}
+                      </div>
+                    </td>
+                    <td style={{ padding: '12px' }}>
+                      <span
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '999px',
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: b.status === 'BLOCKED' ? '#FEE2E2' : '#DCFCE7',
+                          color: b.status === 'BLOCKED' ? '#B91C1C' : '#15803D',
+                        }}
+                      >
+                        {b.status}
+                      </span>
+                    </td>
+                    <td style={{ padding: '12px' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>
+                        {b.orders_count} order(s)
+                      </div>
+                      <div className="mono" style={{ fontSize: '0.75rem', color: '#059669', fontWeight: 600 }}>
+                        ₹{(b.total_spent ?? 0).toLocaleString('en-IN')}
+                      </div>
+                    </td>
+                    <td style={{ padding: '12px' }}>
+                      <div style={{ color: 'var(--text-main)', fontWeight: 500 }}>{b.last_action}</div>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                        {b.last_active_at ? new Date(b.last_active_at).toLocaleString() : '—'}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
 
       {/* Architecture & Security Invariant Panel */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>

@@ -163,7 +163,7 @@ export const AiCommercePage: React.FC<AiCommercePageProps> = ({ currentMerchant 
                   flexDirection: 'column',
                   gap: '8px',
                   padding: '16px 18px',
-                  background: isAvailable ? 'rgba(15, 23, 42, 0.8)' : 'rgba(30, 41, 59, 0.4)',
+                  background: isAvailable ? '#FFFFFF' : '#F3F3F4',
                   borderColor: isAvailable ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)',
                 }}
               >
@@ -240,8 +240,9 @@ export const AiCommercePage: React.FC<AiCommercePageProps> = ({ currentMerchant 
             style={{
               padding: '16px',
               borderRadius: '8px',
-              background: '#090d16',
-              color: '#38bdf8',
+              background: '#F3F3F4',
+              color: '#1A1A1B',
+              border: '1px solid #E5E7EB',
               fontSize: '0.8rem',
               overflowX: 'auto',
               maxHeight: '340px',

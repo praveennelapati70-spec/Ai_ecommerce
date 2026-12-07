@@ -39,7 +39,7 @@ export const CommerceReadinessPage: React.FC<CommerceReadinessPageProps> = ({ cu
         className="glass-card"
         style={{
           padding: '24px',
-          background: 'linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%)',
+          background: '#FFFFFF',
           border: '1px solid rgba(245, 158, 11, 0.3)',
           display: 'flex',
           justifyContent: 'space-between',
@@ -89,7 +89,7 @@ export const CommerceReadinessPage: React.FC<CommerceReadinessPageProps> = ({ cu
           className="glass-card"
           style={{
             padding: '28px',
-            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.05) 0%, rgba(15, 23, 42, 0.7) 100%)',
+            background: '#FFFFFF',
             border: `1px solid ${readiness.is_ready ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
             display: 'flex',
             alignItems: 'center',

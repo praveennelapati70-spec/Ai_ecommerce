@@ -8,6 +8,9 @@ interface OrderDetailsModalProps {
   onClose: () => void;
   order: Order | null;
   onStatusChange?: (orderId: number, newStatus: OrderStatus) => Promise<void>;
+  isClient?: boolean;
+  clientName?: string;
+  clientEmail?: string;
 }
 
 export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
@@ -15,6 +18,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   onClose,
   order,
   onStatusChange,
+  isClient = false,
+  clientName,
+  clientEmail,
 }) => {
   if (!order) return null;
 
@@ -51,10 +57,10 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               Customer
             </div>
             <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '4px' }}>
-              {order.customer?.name || `Customer #${order.customer_id}`}
+              {(isClient ? clientName : null) || (order as any).customer_name || order.customer?.name || `Customer #${order.customer_id}`}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              {order.customer?.email}
+              {(isClient ? clientEmail : null) || (order as any).customer_email || order.customer?.email}
             </div>
           </div>
 
@@ -96,7 +102,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   <tr key={item.id}>
                     <td>
                       <div className="cell-highlight">
-                        {item.product?.name || `Product #${item.product_id}`}
+                        {(item as any).product_name || (item as any).name || item.product?.name || `Product #${item.product_id}`}
                       </div>
                       {item.product?.sku && (
                         <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
@@ -134,35 +140,64 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         </div>
 
         {onStatusChange && (
-          <div
-            style={{
-              marginTop: '20px',
-              padding: '12px 16px',
-              background: 'rgba(255, 255, 255, 0.02)',
-              borderRadius: '8px',
-              border: '1px solid var(--border-subtle)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Update Order Status:
-            </span>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {(['PENDING', 'CONFIRMED', 'CANCELLED'] as OrderStatus[]).map((st) => (
+          isClient ? (
+            (order.status === 'CONFIRMED' || String(order.status) === 'PAID') && (
+              <div
+                style={{
+                  marginTop: '20px',
+                  padding: '12px 16px',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                  Need to cancel this confirmed order?
+                </span>
                 <button
-                  key={st}
                   type="button"
-                  className={`btn btn-sm ${order.status === st ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => onStatusChange(order.id, st)}
-                  disabled={order.status === st}
+                  className="btn btn-sm"
+                  style={{ background: '#ef4444', color: '#fff', border: 'none' }}
+                  onClick={() => onStatusChange(order.id, 'CANCELLED')}
                 >
-                  {st}
+                  Cancel Order
                 </button>
-              ))}
+              </div>
+            )
+          ) : (
+            <div
+              style={{
+                marginTop: '20px',
+                padding: '12px 16px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                borderRadius: '8px',
+                border: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                Update Order Status:
+              </span>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {(['CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'] as OrderStatus[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`btn btn-sm ${order.status === st ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => onStatusChange(order.id, st)}
+                    disabled={order.status === st}
+                  >
+                    {st === 'SHIPPED' ? 'Send / Shipped' : st}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )
         )}
       </div>
 
