@@ -31,7 +31,9 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 app.UseCors();
 
-AuthEndpoints.EnsureAuthSchemaAndSeed(app.Services.GetRequiredService<SqliteDb>());
+var db = app.Services.GetRequiredService<SqliteDb>();
+db.EnsureFullSchemaAndSeed();
+AuthEndpoints.EnsureAuthSchemaAndSeed(db);
 
 var v1 = app.MapGroup("/api/v1");
 v1.MapAuthEndpoints();
