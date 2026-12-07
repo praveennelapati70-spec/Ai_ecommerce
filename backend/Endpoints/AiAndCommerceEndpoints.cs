@@ -254,12 +254,13 @@ public static class AiAndCommerceEndpoints
 
                 var sys = """
                     You are an External AI Buyer Agent shopping from a merchant's catalog.
-                    Given the buyer's request and the catalog JSON, select and rank up to 4 best-matching IN-STOCK products (respecting any price or category constraints).
+                    Given the buyer's request and the catalog JSON, select and rank up to 4 strictly matching IN-STOCK products (stock_quantity > 0, respecting any price or product-type constraints).
+                    IMPORTANT: If the requested product is NOT in the catalog or is out of stock (stock_quantity <= 0), return "ranked_product_ids": [] and set "response" to clearly state that the requested product is not available. Do NOT suggest unrelated or alternative products.
                     Return ONLY valid JSON:
                     {
-                      "response": "Friendly concise reply explaining what you found and why.",
+                      "response": "Friendly concise reply explaining what you found, or stating that the requested product is not available.",
                       "ranked_product_ids": [1, 2],
-                      "reasons": { "1": "Why product 1 matches", "2": "Why product 2 matches" }
+                      "reasons": { "1": "Why product 1 matches" }
                     }
                     Only return product IDs that exist in the catalog JSON.
                     """;
@@ -280,9 +281,10 @@ public static class AiAndCommerceEndpoints
                             foreach (var idEl in idsEl.EnumerateArray())
                             {
                                 if (!idEl.TryGetInt64(out var pid) || !byId.TryGetValue(pid, out var prod)) continue;
+                                if (Convert.ToInt64(prod["stock_quantity"] ?? 0) <= 0) continue;
                                 rIdx++;
                                 var copy = new Dictionary<string, object?>(prod);
-                                copy["availability"] = Convert.ToInt64(copy["stock_quantity"] ?? 0) > 0 ? "IN_STOCK" : "OUT_OF_STOCK";
+                                copy["availability"] = "IN_STOCK";
                                 var scoreVal = Math.Max(70, 98 - (rIdx - 1) * 5);
                                 copy["score"] = scoreVal;
                                 copy["relevance_score"] = scoreVal;
@@ -295,7 +297,7 @@ public static class AiAndCommerceEndpoints
                             }
                         }
 
-                        if (!string.IsNullOrWhiteSpace(llmResponse) && ranked.Count > 0)
+                        if (!string.IsNullOrWhiteSpace(llmResponse))
                         {
                             llmCandidates = ranked;
                             usedOpenRouter = true;
@@ -319,22 +321,29 @@ public static class AiAndCommerceEndpoints
                     maxPrice = mp;
                 }
 
+                var stopWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    "find", "me", "i", "need", "want", "buy", "search", "for", "under", "below", "max",
+                    "please", "show", "get", "a", "an", "the", "good", "best", "with", "in", "stock", "under", "rs", "inr"
+                };
+                var searchTerms = System.Text.RegularExpressions.Regex.Matches(lower, @"[a-z]{3,}")
+                    .Select(m => m.Value)
+                    .Where(w => !stopWords.Contains(w))
+                    .Select(w => w.EndsWith("s") && w.Length > 4 ? w[..^1] : w)
+                    .Distinct()
+                    .ToList();
+
                 var filtered = allProducts.Where(p =>
                 {
                     if (Convert.ToInt64(p["stock_quantity"] ?? 0) <= 0) return false;
                     var name = (Convert.ToString(p["name"]) ?? "").ToLowerInvariant();
+                    var cat = (Convert.ToString(p["category"]) ?? "").ToLowerInvariant();
+                    var desc = (Convert.ToString(p["description"]) ?? "").ToLowerInvariant();
                     var price = Convert.ToDouble(p["price"] ?? 0);
                     if (maxPrice.HasValue && price > maxPrice.Value) return false;
-                    if (lower.Contains("shoe")) return name.Contains("shoe");
-                    if (lower.Contains("shirt")) return name.Contains("shirt");
-                    if (lower.Contains("sock")) return name.Contains("sock");
-                    if (lower.Contains("bag")) return name.Contains("bag");
-                    return true;
+                    if (searchTerms.Count == 0) return true;
+                    return searchTerms.Any(term => name.Contains(term) || cat.Contains(term) || desc.Contains(term));
                 }).ToList();
-                if (filtered.Count == 0 && !maxPrice.HasValue)
-                {
-                    filtered = allProducts.Where(p => Convert.ToInt64(p["stock_quantity"] ?? 0) > 0).ToList();
-                }
 
                 int rank = 0;
                 candidates = filtered.Take(3).Select(p =>
@@ -483,8 +492,8 @@ public static class AiAndCommerceEndpoints
             else
             {
                 defaultResponse = includeExternal
-                    ? $"No matching in-stock product was found in our registered merchant stores for **{cleanQuery}**, so I checked external e-commerce stores ({externalProducts.Count} live product(s)) and prepared **Amazon, Flipkart & Myntra** links below."
-                    : "I couldn't find a matching in-stock product in our registered merchant stores for that query.";
+                    ? $"**{cleanQuery}** is not available in our registered merchant stores. Here are **Amazon, Flipkart & Myntra** search links if you'd like to check externally."
+                    : $"**{cleanQuery}** is currently not available in our store.";
             }
 
             return Results.Ok(new
