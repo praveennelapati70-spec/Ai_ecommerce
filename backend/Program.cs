@@ -61,4 +61,12 @@ if (Directory.Exists(frontendDist))
     });
 }
 
-app.Run("http://localhost:8000");
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    app.Run($"http://0.0.0.0:{port}");
+}
+else
+{
+    app.Run("http://localhost:8000");
+}
