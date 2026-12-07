@@ -6,9 +6,11 @@ const isLocalhost =
   typeof window !== 'undefined' &&
   (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
+const envUrl = import.meta.env.VITE_API_URL as string | undefined;
 const BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (isLocalhost ? 'http://localhost:8000/api/v1' : 'https://vendex-ai-backend.onrender.com/api/v1');
+  !isLocalhost && (!envUrl || envUrl.includes('localhost') || envUrl.includes('127.0.0.1'))
+    ? 'https://vendex-ai-backend.onrender.com/api/v1'
+    : envUrl || 'http://localhost:8000/api/v1';
 
 export class ApiError extends Error {
   status: number;
