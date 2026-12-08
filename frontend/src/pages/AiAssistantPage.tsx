@@ -30,6 +30,79 @@ const QUICK_PROMPTS = [
   'How can I increase my store revenue this week?',
 ];
 
+const renderInlineBold = (text: string) => {
+  const parts = text.split(/\*\*(.+?)\*\*/g);
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} style={{ fontWeight: 700, color: 'inherit' }}>
+        {part}
+      </strong>
+    ) : (
+      <React.Fragment key={i}>{part}</React.Fragment>
+    )
+  );
+};
+
+const FormattedAgentResponse: React.FC<{ text: string; isUser: boolean }> = ({ text, isUser }) => {
+  if (isUser) {
+    return <span>{text}</span>;
+  }
+
+  const lines = text.split(/\r?\n/);
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} style={{ height: '2px' }} />;
+
+        // Markdown heading (### Title)
+        if (/^#{1,4}\s+/.test(line)) {
+          const cleanHeading = line.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
+          return (
+            <div
+              key={idx}
+              style={{
+                fontSize: '0.98rem',
+                fontWeight: 700,
+                color: '#111827',
+                marginTop: idx > 0 ? '4px' : 0,
+              }}
+            >
+              {cleanHeading}
+            </div>
+          );
+        }
+
+        // Bullet or numbered item
+        const bulletMatch = line.match(/^(?:[-•*]|\d+\.)\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div
+              key={idx}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '8px',
+                paddingLeft: '4px',
+                lineHeight: '1.55',
+              }}
+            >
+              <span style={{ color: '#6366F1', fontWeight: 800, lineHeight: '1.55' }}>•</span>
+              <span style={{ flex: 1 }}>{renderInlineBold(bulletMatch[1])}</span>
+            </div>
+          );
+        }
+
+        return (
+          <div key={idx} style={{ lineHeight: '1.6' }}>
+            {renderInlineBold(line)}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchant }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -40,8 +113,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
   const [isProposingOpportunity, setIsProposingOpportunity] = useState<string | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const initializedMerchantRef = useRef<number | null>(null);
 
-  const loadAnalysis = async (userPrompt?: string) => {
+  const loadAnalysis = async (userPrompt?: string, replaceAll: boolean = false) => {
     if (!currentMerchant) return;
     try {
       setLoading(true);
@@ -53,30 +127,27 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
       setActiveProvider(analysis.provider_used);
       setIsFallback(analysis.is_fallback_mode);
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `init-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          sender: 'assistant',
-          text: analysis.summary,
-          opportunities: analysis.opportunities,
-          proposals: analysis.proposals || [],
-          provider: analysis.provider_used,
-          isFallback: analysis.is_fallback_mode,
-          timestamp: new Date(),
-        },
-      ]);
+      const newMsg: ChatMessage = {
+        id: `init-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        sender: 'assistant',
+        text: analysis.summary,
+        opportunities: analysis.opportunities,
+        proposals: analysis.proposals || [],
+        provider: analysis.provider_used,
+        isFallback: analysis.is_fallback_mode,
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => (replaceAll ? [newMsg] : [...prev, newMsg]));
     } catch (err: any) {
       console.error('Analysis failed:', err);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `init-err-${Date.now()}`,
-          sender: 'assistant',
-          text: 'AI Agent is ready. Ask me any question about your store revenue, product affinities, or click "Propose Campaign" on any suggestion card below!',
-          timestamp: new Date(),
-        },
-      ]);
+      const errMsg: ChatMessage = {
+        id: `init-err-${Date.now()}`,
+        sender: 'assistant',
+        text: 'AI Agent is ready. Ask me any question about your store revenue, product affinities, or click "Propose Campaign" on any suggestion card below.',
+        timestamp: new Date(),
+      };
+      setMessages((prev) => (replaceAll ? [errMsg] : [...prev, errMsg]));
     } finally {
       setLoading(false);
     }
@@ -84,8 +155,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
 
   useEffect(() => {
     if (!currentMerchant) return;
-    setMessages([]);
-    loadAnalysis();
+    if (initializedMerchantRef.current === currentMerchant.id) return;
+    initializedMerchantRef.current = currentMerchant.id;
+    loadAnalysis(undefined, true);
   }, [currentMerchant]);
 
   useEffect(() => {
@@ -229,7 +301,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
             <Bot size={22} color="#818CF8" /> Merchant AI Growth Agent
           </h2>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)' }}>
-            LangGraph reasoning engine: Analyze catalog data, identify opportunities, and generate structured growth proposals.
+            Analyze catalog data, spot revenue opportunities, and generate structured growth proposals.
           </p>
         </div>
 
@@ -294,10 +366,32 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({ currentMerchan
                 color: msg.sender === 'user' ? '#FFFFFF' : '#1A1A1B',
                 fontSize: '0.925rem',
                 lineHeight: '1.6',
-                whiteSpace: 'pre-wrap',
               }}
             >
-              {msg.text}
+              {msg.sender === 'assistant' && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    marginBottom: '8px',
+                    paddingBottom: '6px',
+                    borderBottom: '1px solid #F3F4F6',
+                    fontSize: '0.75rem',
+                    color: '#6B7280',
+                    fontWeight: 600,
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#4F46E5' }}>
+                    <Sparkles size={13} /> AI Growth Agent
+                  </span>
+                  <span>
+                    {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+              )}
+              <FormattedAgentResponse text={msg.text} isUser={msg.sender === 'user'} />
             </div>
 
             {/* Render Attached Action Proposals (Phase 3) */}
