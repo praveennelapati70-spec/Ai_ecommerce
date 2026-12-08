@@ -60,20 +60,15 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
       let rzpOrderId = razorpayTx.razorpay_order_id;
       const intentId = razorpayTx.payment_intent_id || 0;
 
-      if (!rzpOrderId && intentId) {
+      if ((!rzpOrderId || razorpayTx.status === 'PENDING_APPROVAL') && intentId) {
         const approved = await paymentService.approvePayment(
           intentId,
           authUser?.name || 'Client',
-          'Razorpay checkout completed'
+          authUser?.role === 'client'
+            ? 'Auto-approved via Client Review & Pay'
+            : 'Razorpay checkout completed'
         );
-        rzpOrderId = approved.razorpay_order_id;
-      } else if (razorpayTx.status === 'PENDING_APPROVAL' && intentId) {
-        const approved = await paymentService.approvePayment(
-          intentId,
-          authUser?.name || 'Client',
-          'Razorpay checkout completed'
-        );
-        rzpOrderId = approved.razorpay_order_id;
+        rzpOrderId = approved.razorpay_order_id || rzpOrderId;
       }
 
       if (rzpOrderId) {
@@ -262,7 +257,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
                   </td>
                   <td>
                     {(p.status === 'PENDING' || p.status === 'PENDING_APPROVAL') ? (
-                      p.payment_intent_id ? (
+                      p.payment_intent_id && authUser?.role !== 'client' ? (
                         <Link
                           to={`/payment-approval/${p.payment_intent_id}`}
                           style={{ textDecoration: 'none' }}
@@ -275,7 +270,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
                           type="button"
                           onClick={() => setRazorpayTx(p)}
                           style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                          title="Click to test payment with Razorpay"
+                          title={authUser?.role === 'client' ? 'Click to review and pay' : 'Click to test payment with Razorpay'}
                         >
                           {getStatusBadge(p.status)}
                         </button>
@@ -299,7 +294,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
                   )}
                   <td style={{ textAlign: 'right', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                     {(p.status === 'PENDING' || p.status === 'PENDING_APPROVAL') && (
-                      p.payment_intent_id ? (
+                      p.payment_intent_id && authUser?.role !== 'client' ? (
                         <Link
                           to={`/payment-approval/${p.payment_intent_id}`}
                           className="btn btn-primary btn-sm"
@@ -495,17 +490,19 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
         </div>
       )}
 
-      {/* Razorpay Test Checkout Modal */}
+      {/* Client Review & Pay / Razorpay Test Checkout Modal */}
       {razorpayTx && (
         <div className="modal-overlay">
           <div className="modal-dialog" style={{ maxWidth: '460px' }}>
             <div className="modal-header">
               <div>
                 <span style={{ fontSize: '0.72rem', color: '#7B8384', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Razorpay Test Checkout
+                  {authUser?.role === 'client' ? 'Payment Review & Confirmation' : 'Razorpay Test Checkout'}
                 </span>
                 <h3 className="modal-title">
-                  Transaction #{razorpayTx.id} — Order #{razorpayTx.order_id}
+                  {authUser?.role === 'client'
+                    ? `Order #${razorpayTx.order_id} — Review & Pay`
+                    : `Transaction #${razorpayTx.id} — Order #${razorpayTx.order_id}`}
                 </h3>
               </div>
               <button
@@ -520,34 +517,66 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({ authUser }) 
             <div className="modal-content" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div className="glass-card" style={{ padding: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Razorpay Order</div>
-                  <div className="mono" style={{ fontSize: '0.88rem', fontWeight: 700 }}>{razorpayTx.razorpay_order_id || 'Auto-generated on Pay'}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>
+                    {authUser?.role === 'client' ? 'Transaction' : 'Razorpay Order'}
+                  </div>
+                  <div className="mono" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
+                    {authUser?.role === 'client'
+                      ? `Payment #${razorpayTx.id} • Order #${razorpayTx.order_id}`
+                      : (razorpayTx.razorpay_order_id || 'Auto-generated on Pay')}
+                  </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Amount</div>
-                  <div className="mono" style={{ fontSize: '1.15rem', fontWeight: 800, color: '#34d399' }}>
+                  <div className="mono" style={{ fontSize: '1.15rem', fontWeight: 800, color: '#15803D' }}>
                     ₹{razorpayTx.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={processingRazorpay}
-                  onClick={handleRazorpayFailure}
-                >
-                  Simulate Payment Failure
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={processingRazorpay}
-                  onClick={handleRazorpaySuccess}
-                >
-                  {processingRazorpay ? 'Processing...' : 'Simulate Payment Success'}
-                </button>
-              </div>
+              {authUser?.role === 'client' ? (
+                <>
+                  <p style={{ fontSize: '0.84rem', color: '#5B595A', margin: 0 }}>
+                    Click <strong>Review &amp; Pay</strong> to automatically approve and complete this payment.
+                  </p>
+                  <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={processingRazorpay}
+                      onClick={() => setRazorpayTx(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={processingRazorpay}
+                      onClick={handleRazorpaySuccess}
+                    >
+                      {processingRazorpay ? 'Approving & Paying...' : 'Review & Pay'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={processingRazorpay}
+                    onClick={handleRazorpayFailure}
+                  >
+                    Simulate Payment Failure
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={processingRazorpay}
+                    onClick={handleRazorpaySuccess}
+                  >
+                    {processingRazorpay ? 'Processing...' : 'Simulate Payment Success'}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
