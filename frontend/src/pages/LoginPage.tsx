@@ -178,6 +178,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             New client accounts are automatically added to the Merchant&apos;s Customer Directory.
           </p>
         )}
+
+        {mode === 'login' && (
+          <div
+            style={{
+              marginTop: '16px',
+              paddingTop: '12px',
+              borderTop: '1px solid var(--border-subtle)',
+              fontSize: '0.76rem',
+              color: 'var(--text-dim)',
+              textAlign: 'center',
+              lineHeight: '1.5',
+            }}
+          >
+            First time on the live link? Click <strong>Create Account</strong> above, or use:{' '}
+            <span className="mono" style={{ color: 'var(--text-muted)' }}>
+              {role === 'client' ? 'client@vendex.ai / client123' : 'merchant@vendex.ai / merchant123'}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

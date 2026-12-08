@@ -253,7 +253,7 @@ public static class AuthEndpoints
             var user = DbHelpers.ReadOne(cmd);
 
             if (user is null || Convert.ToString(user["password_hash"]) != HashPassword(password))
-                return Results.Unauthorized();
+                return Results.Json(new { detail = "Invalid email or password. Please click 'Create Account' to register if you are new." }, statusCode: 401);
 
             var actualRole = Convert.ToString(user["role"]) ?? "client";
             if (!string.IsNullOrEmpty(requestedRole) && actualRole != requestedRole)
