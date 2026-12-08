@@ -116,7 +116,7 @@ public class SqliteDb
                 entity_type TEXT NOT NULL,
                 entity_id INTEGER,
                 status TEXT NOT NULL,
-                details TEXT DEFAULT '',
+                reason TEXT DEFAULT '',
                 metadata_json TEXT,
                 created_at TEXT NOT NULL
             );
@@ -178,6 +178,15 @@ public class SqliteDb
             );
             """;
         cmd.ExecuteNonQuery();
+
+        // Ensure legacy/fresh audit_logs tables have the `reason` column expected by DbHelpers.AddAuditLog
+        try
+        {
+            using var alterAuditCmd = conn.CreateCommand();
+            alterAuditCmd.CommandText = "ALTER TABLE audit_logs ADD COLUMN reason TEXT DEFAULT '';";
+            alterAuditCmd.ExecuteNonQuery();
+        }
+        catch { /* column already exists */ }
 
         using var countCmd = conn.CreateCommand();
         countCmd.CommandText = "SELECT COUNT(*) FROM merchants;";
